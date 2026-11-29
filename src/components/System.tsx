@@ -79,7 +79,7 @@ export function SaveList({ onChanged, nonce = 0, inGame = false }: { /** A save 
   const cols: Column<SaveMeta>[] = [
     { id: 'slot', head: 'Slot', cell: (s) => <span className={kept(s) ? 'text-dim' : ''}>{slotName(s.slot)}</span>, sort: (s) => slotName(s.slot) },
     { id: 'company', head: 'Company', cell: (s) => s.company, sort: (s) => s.company, min: 140, drop: 2 },
-    { id: 'day', head: 'Game date', cell: (s) => fmtDate(s.day), sort: (s) => s.day, first: 'desc', min: 104, className: 'num' },
+    { id: 'day', head: 'Game date', cell: (s) => fmtDate(s.day, s.from), sort: (s) => s.day, first: 'desc', min: 104, className: 'num' },
     { id: 'cash', head: 'Cash', num: true, cell: (s) => money(s.cash), sort: (s) => s.cash, min: 80, drop: 3 },
     { id: 'saved', head: 'Saved', cell: (s) => <span title={new Date(s.savedAt).toLocaleString()}>{savedAgo(s.savedAt)}</span>, sort: (s) => s.savedAt, first: 'desc', min: 104, drop: 1, className: 'text-dim' },
   ]
@@ -89,7 +89,7 @@ export function SaveList({ onChanged, nonce = 0, inGame = false }: { /** A save 
       cols={cols}
       rows={saves}
       rowKey={(s) => s.slot}
-      rowTitle={(s) => `${slotName(s.slot)}: ${s.company}, ${fmtDate(s.day)}`}
+      rowTitle={(s) => `${slotName(s.slot)}: ${s.company}, ${fmtDate(s.day, s.from)}`}
       actionAlways={() => true}
       actionWidth={inGame ? 186 : 112}
       action={(s) => (

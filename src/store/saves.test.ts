@@ -64,6 +64,17 @@ describe('slots', () => {
     expect(slotName(AUTOSAVE)).toBe('Autosave')
   })
 
+  it('lists the year each company began in, so its date reads right before it is loaded', async () => {
+    const s = game()
+    s.config.startYear = 2007
+    await saveGame('old', s)
+    delete s.config.startYear
+    await saveGame('today', s)
+    const list = await listSaves()
+    expect(list.find((m) => m.slot === 'old')?.from).toBe(2007)
+    expect(list.find((m) => m.slot === 'today')?.from).toBe(2026)
+  })
+
   it('wants a name for a save, and keeps it to a sensible length', async () => {
     expect(await failing(saveGame('   ', game()))).toBe('Give the save a name, then save again')
     await saveGame('  spaced  ', game())

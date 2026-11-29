@@ -85,11 +85,12 @@ export const defaultConfig = (): GameConfig => ({
 })
 
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-export function dateOf(day: number) {
-  return { year: startYear() + Math.floor(day / DAYS_PER_YEAR), month: Math.floor(day / DAYS_PER_MONTH) % 12, dom: (((day % DAYS_PER_MONTH) + DAYS_PER_MONTH) % DAYS_PER_MONTH) + 1 }
+/** The calendar date of a day, in the running game or in one that began in the year given. */
+export function dateOf(day: number, from = startYear()) {
+  return { year: from + Math.floor(day / DAYS_PER_YEAR), month: Math.floor(day / DAYS_PER_MONTH) % 12, dom: (((day % DAYS_PER_MONTH) + DAYS_PER_MONTH) % DAYS_PER_MONTH) + 1 }
 }
-export function fmtDate(day: number): string {
-  const d = dateOf(day)
+export function fmtDate(day: number, from?: number): string {
+  const d = dateOf(day, from)
   return `${String(d.dom).padStart(2, '0')} ${MONTHS[(d.month + 12) % 12]} ${d.year}`
 }
 export const monthLabel = (monthIndex: number) => `${MONTHS[((monthIndex % 12) + 12) % 12]} ${String(startYear() + Math.floor(monthIndex / 12)).slice(2)}`

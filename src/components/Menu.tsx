@@ -8,6 +8,7 @@ import { DIFFICULTY, defaultConfig, fmtDate } from '../sim/game'
 import { ERAS, eraInfo } from '../data/eras'
 import { startTypesIn } from '../sim/world'
 import { type Difficulty, type GameConfig, TRACKS } from '../sim/types'
+import { desktop } from '../store/desktop'
 import { useStore } from '../store/game'
 import { type SaveMeta, listSaves, slotName } from '../store/saves'
 import { LogoPicker } from './LogoPicker'
@@ -67,7 +68,7 @@ export function MainMenu() {
             <div>
               <Btn tone="primary" large icon="play" className="w-full !justify-start" title={`Carry on with ${last.company} from ${slotName(last.slot)}`} onClick={() => void loadSlot(last.slot).then((ok) => !ok && again())}>
                 <span className="min-w-0 truncate">
-                  Continue: {last.company}, {fmtDate(last.day)}
+                  Continue: {last.company}, {fmtDate(last.day, last.from)}
                 </span>
               </Btn>
               <div className="mt-1.5 truncate text-xs text-dim">
@@ -85,6 +86,11 @@ export function MainMenu() {
           <Btn large icon="gear" className="!justify-start" active={open === 'settings'} onClick={() => setOpen(open === 'settings' ? null : 'settings')}>
             Settings and keys
           </Btn>
+          {desktop && (
+            <Btn large icon="quit" className="!justify-start" onClick={() => desktop?.quit()}>
+              Quit to desktop
+            </Btn>
+          )}
         </div>
         <FeedbackLinks />
       </div>

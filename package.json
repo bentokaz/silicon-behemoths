@@ -8,7 +8,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "deploy": "node scripts/deploy.mjs",
-    "itch": "node scripts/itch.mjs"
+    "itch": "node scripts/itch.mjs",
+    "desktop": "node scripts/desktop.mjs"
   },
   "keywords": [],
   "author": "",

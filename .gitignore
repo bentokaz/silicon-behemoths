@@ -6,3 +6,5 @@ dist
 balance.out.txt
 *.zip
 soak-*/
+desktop/game
+desktop/out

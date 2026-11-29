@@ -4,6 +4,7 @@
 // a file that is not a save, a save that is damaged, one from a newer version
 // of the game, storage that is full or switched off. Nothing that fails ever
 // replaces a save that was good.
+import { TODAY } from '../data/eras'
 import { del, get, keys, set } from 'idb-keyval'
 import { SAVE_VERSION, migrate, player } from '../sim/game'
 import type { GameState } from '../sim/types'
@@ -21,6 +22,8 @@ export interface SaveMeta {
   day: number
   cash: number
   savedAt: number
+  /** The year the company began in, read from the save itself when saves are listed. */
+  from?: number
 }
 interface SaveFile {
   meta: SaveMeta
@@ -168,7 +171,7 @@ export async function listSaves(): Promise<SaveMeta[]> {
   const files = await Promise.all(all.map((k) => get<SaveFile>(k).catch(() => undefined)))
   return files
     .filter((f): f is SaveFile => !!f && goodMeta(f.meta))
-    .map((f) => f.meta)
+    .map((f) => ({ ...f.meta, from: f.state?.config?.startYear ?? TODAY }))
     .sort((a, b) => b.savedAt - a.savedAt)
 }
 

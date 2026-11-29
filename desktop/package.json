@@ -1,0 +1,26 @@
+{
+  "name": "silicon-behemoths-desktop",
+  "productName": "Silicon Behemoths",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A tech company tycoon game. Free, made by one person with an AI.",
+  "author": "bentokaz",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.itch.bentokaz.siliconbehemoths",
+    "productName": "Silicon Behemoths",
+    "directories": { "output": "out", "buildResources": "res" },
+    "files": ["main.cjs", "preload.cjs", "package.json", "game/**"],
+    "electronLanguages": ["en-US"],
+    "win": { "icon": "res/icon.png", "target": ["nsis", "zip"], "artifactName": "SiliconBehemoths-windows.${ext}" },
+    "nsis": { "artifactName": "SiliconBehemoths-Setup.exe", "oneClick": true, "perMachine": false, "deleteAppDataOnUninstall": false }
+  }
+}

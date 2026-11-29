@@ -336,12 +336,12 @@ function GameOver() {
             </Btn>
           ) : auto ? (
             <Btn tone="primary" large icon="load" autoFocus onClick={loadAuto}>
-              Load last autosave: {fmtDate(auto.day)}
+              Load last autosave: {fmtDate(auto.day, auto.from)}
             </Btn>
           ) : null}
           {checkpoint && auto && (
             <Btn icon="load" onClick={loadAuto}>
-              Load last autosave: {fmtDate(auto.day)}
+              Load last autosave: {fmtDate(auto.day, auto.from)}
             </Btn>
           )}
           <Btn tone={checkpoint || auto ? 'ghost' : 'primary'} large={!checkpoint && !auto} onClick={quit}>

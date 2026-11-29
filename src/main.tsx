@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import './index.css'
 import * as game from './sim/game'
+import './store/desktop'
 import { useStore } from './store/game'
 import { applyTheme, getTheme } from './store/theme'
 
