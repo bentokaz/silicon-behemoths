@@ -711,7 +711,17 @@ export function SiteBuilder({ siteRef, site: ground, status, children, tools, se
                 title={`${storeys === 1 ? 'One storey' : `${storeys} storeys`}. Go up a floor and mark out a room to build on it: a new floor goes up with its first room, carried on columns where nothing stands below. Stairs or a lift on a floor rise to the one above. Page Up and Page Down change floor.`}
               >
                 <span className="num border border-line2 px-[5px] text-[13px] leading-[18px] text-fg">{floor ? floor : 'G'}</span>
-                <span className={fresh ? 'text-accent' : 'text-fg'}>{fresh ? 'New floor' : floorName(floor)}</span>
+                {storeys > 3 ? (
+                  <select aria-label="Go to floor" className="h-6 rounded-none border-0 bg-transparent text-fg outline-none focus:text-accent" value={floor} onChange={(e) => toFloor(Number(e.target.value))}>
+                    {Array.from({ length: topPick + 1 }, (_, f) => topPick - f).map((f) => (
+                      <option key={f} value={f} className="bg-raise">
+                        {f >= storeys ? 'New floor' : floorName(f)}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className={fresh ? 'text-accent' : 'text-fg'}>{fresh ? 'New floor' : floorName(floor)}</span>
+                )}
               </span>
               <IconBtn
                 icon="arrowUp"

@@ -22,7 +22,7 @@ import { ACCESSORY, footfall, storeBuyers, storeTrade } from './retail'
 import { contractBlocked, offerContracts, stepContracts } from './contracts'
 import { bayStands, curveAt, curveTiles, onCurve } from './curves'
 import { MAX_MODS, MODULES, type Module, TIER, fixLayout, lineStats, tierOf as machineTier } from './factoryline'
-import { FACADES, FLOOR_COST, ITEMS, MAX_FLOORS, ROOFS, ROOMS, SITE_TIERS, VENUE_PRESETS, type VenuePreset, rigFloors, venueLayout, RIG_TOP, STOREY_M, tilesOf, snapDock, climbBlocked, wellsOn, rigNeed, GROUND_ROOMS, GROUND_ONLY, roomTiles, edgeSides, levelOf, blankLevel, linkedLevels, CLIMB, cutAt, type Shape, type ShapeOpts, SHORT_WALL, UNKNOWN_ITEM, areaOf, areaTiles, autoDoor, builtTiles, canPartition, canPlace, courtyardFor, curveFor, defaultGround, doorFits, fillError, gridAt, groundsFor, hasGround, inPlot, isBoundary, itemAllowed, itemAt, itemTiles, mergeRooms, newSite, openRooms, pocketAt, roomOf, rowSpots, shapeCuts, starterLine, storeStats, syncLevels, tidy, tierOf, touching, upkeep, partAt, venueStats, wallAt, zone } from './sites'
+import { FACADES, FLOOR_COST, ITEMS, MAX_FLOORS, heightCost, ROOFS, ROOMS, SITE_TIERS, VENUE_PRESETS, type VenuePreset, rigFloors, venueLayout, RIG_TOP, STOREY_M, tilesOf, snapDock, climbBlocked, wellsOn, rigNeed, GROUND_ROOMS, GROUND_ONLY, roomTiles, edgeSides, levelOf, blankLevel, linkedLevels, CLIMB, cutAt, type Shape, type ShapeOpts, SHORT_WALL, UNKNOWN_ITEM, areaOf, areaTiles, autoDoor, builtTiles, canPartition, canPlace, courtyardFor, curveFor, defaultGround, doorFits, fillError, gridAt, groundsFor, hasGround, inPlot, isBoundary, itemAllowed, itemAt, itemTiles, mergeRooms, newSite, openRooms, pocketAt, roomOf, rowSpots, shapeCuts, starterLine, storeStats, syncLevels, tidy, tierOf, touching, upkeep, partAt, venueStats, wallAt, zone } from './sites'
 import { capOfChannel, locked, refreshExecs, siteLocked, stepProgress } from './progress'
 import { EXECS, HEADHUNT_COST, HOURS, TEAM_SPAN, dropFromTeams, execFx, inTraining, monthlySalaries, monthlyStaff, newPolicy, perksCost, refreshCandidates, staffEffects, stepStaff, trainingCost } from './staff'
 import { CHIP_BUDGET, OS_FEATURES, OS_TYPES, chipAdoption, cleanLook, licenceBlocked, licenceInfo, licenceSwitchCost, osRoyalty, osRunCost, releaseNameFor, chipBlocked, chipProjectCost, chipProjectDays, finishChip, newOs, osBlocked, osProjectCost, osProjectDays, osShipQuality, servicesPerMonth, softwareBonus } from './tech'
@@ -847,7 +847,7 @@ export function trimLevels(o: Site | null) {
   o.rev++
 }
 /** Rooms cost more to build when the building has upper floors to carry; one upstairs also pays for its floor slab. */
-export const roomCost = (site: Site, type: string, tiles: number) => Math.round(tiles * ((ROOMS[site.kind][type]?.cost ?? 0) * (1 + 0.4 * (site.floors - 1)) + (site.level ? FLOOR_COST : 0)))
+export const roomCost = (site: Site, type: string, tiles: number) => Math.round(tiles * ((ROOMS[site.kind][type]?.cost ?? 0) * heightCost(site.floors) + (site.level ? FLOOR_COST : 0)))
 
 /** Tiles in an area that could become part of a room. A round room takes every tile its curved wall touches. */
 export const zoneable = (site: Site, x0: number, y0: number, x1: number, y1: number, shape: Shape, opts?: ShapeOpts) => areaTiles(x0, y0, x1, y1, shape, opts, true).filter(([x, y]) => inPlot(site, x, y) && !gridAt(site, x, y))

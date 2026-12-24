@@ -361,7 +361,9 @@ export const ROOFS: RoofDef[] = [
   { id: 'solar', name: 'Solar panels', color: '#1f2c44', cost: 180 },
   { id: 'copper', name: 'Copper sheet', color: '#3f8f7a', cost: 220 },
 ]
-export const MAX_FLOORS = 6
+export const MAX_FLOORS = 30
+/** How much more a room costs for the storeys of its building: steep for the first six, gentler above, so a tower is dear but not absurd. */
+export const heightCost = (floors: number) => 1 + 0.4 * Math.min(5, floors - 1) + 0.1 * Math.max(0, floors - 6)
 /** One-off cost per floor tile to add a storey. */
 export const FLOOR_COST = 220
 

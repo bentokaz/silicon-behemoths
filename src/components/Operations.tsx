@@ -9,7 +9,7 @@ import { autoLine, buildFactory, fixFactoryLayout, growPlant, openPlant, roomCos
 import { setFactoryOverlay } from '../3d/site/overlay'
 import { REGIONS, homeRegion, regionInfo } from '../sim/regions'
 import { BlueprintsPanel, LinesPanel, MachinesPanel, PartsPanel, PlantPanel } from './FactoryPanels'
-import { CONTRACT, FACTORY_SAVING, factoryLine } from '../sim/ops'
+import { CONTRACT, FACTORY_SAVING, factoryLine, plantsOf } from '../sim/ops'
 import { ITEMS, SITE_TIERS, lineStats, planFix, starterLine, tierOf } from '../sim/sites'
 import { FactoryGuide, guideSeen, markGuideSeen } from './FactoryGuide'
 import type { GameState } from '../sim/types'
@@ -19,13 +19,47 @@ import { aSite, factoryNow, factoryStatus } from './SitesFigures'
 import { BarRow, Detail, Fact, Note, Sec, SiteIntro } from './SitesParts'
 import { Btn, ConfirmBtn, Meter, Pick, money, num, pct, useKept } from './ui'
 
+/** Every factory the company runs, and the way to another: they all work at the same time, each on its own floor. */
+function FactoryPicker({ g, at, onPick, onOpen }: { g: GameState; at: string; onPick: (ref: string) => void; onOpen: (region: string) => boolean }) {
+  const [open, setOpen] = useState(false)
+  const [region, setRegion] = useState(() => homeRegion(g))
+  const all = plantsOf(g)
+  const cost = SITE_TIERS.factory[0].cost * 2
+  return (
+    <span className="relative">
+      <Btn small icon="factory" aria-expanded={open} active={open} title="All your factories run at the same time. Switch between them here, or open another." onClick={() => setOpen(!open)}>
+        {all.length > 1 ? `${all.find((p) => p.ref === at)?.name ?? 'Main factory'} (${all.length} factories)` : 'Add a factory'}
+      </Btn>
+      {open && (
+        <div className="sb-float absolute left-0 top-9 z-30 flex w-[300px] flex-col gap-2 p-2 text-[12px]">
+          <div className="text-dim">All factories run at the same time and share every order.</div>
+          <div className="flex max-h-56 flex-col gap-1 overflow-y-auto">
+            {all.map((p) => {
+              const l = lineStats(p.site)
+              return (
+                <button key={p.ref} type="button" aria-pressed={p.ref === at} onClick={() => (onPick(p.ref), setOpen(false))} className={`flex items-center gap-2 border px-2 py-1 text-left ${p.ref === at ? 'border-accent text-accent' : 'border-line2 text-fg hover:border-fg'}`}>
+                  <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                  <span className={`num shrink-0 ${l.running ? 'text-dim' : 'text-warn'}`}>{l.running ? `${num(Math.round(l.throughput))} a day` : 'No working line'}</span>
+                </button>
+              )
+            })}
+          </div>
+          <Pick label="New factory in" value={region} options={REGIONS.map((r) => ({ value: r.id, label: `${r.name}, wages x${r.wealth.toFixed(2)}` }))} onChange={(v) => setRegion(v)} />
+          <ConfirmBtn small tone="default" icon="plus" className="w-full" confirm={`Pay ${money(cost)}?`} title="Opens on a workshop plot. Lay a line in it, or paste a blueprint from another factory; it can move to bigger plots later." onClick={() => onOpen(region) && setOpen(false)}>
+            Open another factory for {money(cost)}
+          </ConfirmBtn>
+        </div>
+      )}
+    </span>
+  )
+}
+
 export function FactoryScreen() {
   const g = useGame()
   const { act, say, go } = useStore.getState()
   const line = factoryLine(g)
   const [guide, setGuide] = useState(() => !guideSeen())
   const [kept, setAt] = useKept<string>('factory:plant', 'factory')
-  const [region, setRegion] = useState(() => REGIONS.find((r) => r.id !== homeRegion(g))?.id ?? REGIONS[0].id)
   const plant = kept.startsWith('plant:') ? g.plants?.find((p) => `plant:${p.id}` === kept) : undefined
   const at = plant ? kept : 'factory'
   // the marks on the floor belong to the factory they were set for
@@ -66,6 +100,7 @@ export function FactoryScreen() {
     const err = act(f)
     if (err) say(err, 'bad')
     else sfx.confirm()
+    return !err
   }
   const plan = starterLine(g.factory)
   const starterCost = plan ? plan.items.reduce((a, p) => a + ITEMS.factory[p.kind].cost, 0) + roomCost(g.factory, 'hall', zoneable(g.factory, ...plan.hall, 'rect').length) : 0
@@ -102,9 +137,7 @@ export function FactoryScreen() {
       status={factoryStatus(g)}
       tools={
         <>
-        {(g.plants?.length ?? 0) > 0 && (
-          <Pick label="Factory" value={at} options={[{ value: 'factory', label: 'Main factory' }, ...(g.plants ?? []).map((p) => ({ value: `plant:${p.id}`, label: p.name }))]} onChange={(v) => setAt(v)} />
-        )}
+        <FactoryPicker g={g} at={at} onPick={setAt} onOpen={(r) => run((s) => openPlant(s, r))} />
         <Btn small tone="ghost" icon="help" title="Input and output faces, transfer belts, the order of the stages and what sets the output" onClick={() => setGuide(true)}>
           How factories work
         </Btn>
@@ -172,13 +205,6 @@ export function FactoryScreen() {
         ) : (
           <div className="mt-1 text-[11px] text-dim">This is the largest factory site.</div>
         )}
-      </Sec>
-      <Sec title="Plants in other regions" count={g.plants?.length || undefined}>
-        <div className="mb-1 text-[11px] text-dim">Each plant has a floor of its own and works on every order; its wages follow its region.</div>
-        <Pick label="Region" value={region} options={REGIONS.map((r) => ({ value: r.id, label: `${r.name}, wages x${r.wealth.toFixed(2)}` }))} onChange={(v) => setRegion(v)} />
-        <ConfirmBtn small tone="default" icon="factory" className="mt-1 w-full" confirm={`Pay ${money(SITE_TIERS.factory[0].cost * 2)}?`} onClick={() => run((s) => openPlant(s, region))}>
-          Open a plant for {money(SITE_TIERS.factory[0].cost * 2)}
-        </ConfirmBtn>
       </Sec>
      </Detail>
     </SiteBuilder>

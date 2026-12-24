@@ -237,6 +237,8 @@ export function Walk({ nav, on, onActive, onLeave, floor = 0, flights = [], lift
     guard: '',
     /** The lift's floor list is showing. */
     menu: false,
+    /** The floor being typed in a lift, digit by digit. */
+    dial: '',
     hint: '' as string,
   })
   const crowdRef = useRef(crowd)
@@ -326,21 +328,29 @@ export function Walk({ nav, on, onActive, onLeave, floor = 0, flights = [], lift
       if (s.phase === 'walk' && e.code === 'KeyE') {
         const lift = nearLift()
         s.menu = !!lift && !s.menu
+        s.dial = ''
       } else if (s.phase === 'walk' && s.menu && /^(Digit|Numpad)\d$/.test(e.code)) {
-        const n = Number(e.code.slice(-1))
+        s.dial += e.code.slice(-1)
         const lift = nearLift()
-        if (lift && lift.floors.includes(n) && n !== floorRef.current) {
-          // the doors close, and open on the floor asked for
-          s.base = n * STOREY_H
-          s.x = lift.x
-          s.z = lift.z
-          s.guard = ''
-          toFloor.current?.(n)
-        }
-        s.menu = false
-      }
+        // "1" may be the start of "12": go at once only when no higher floor begins with what was typed
+        if (!lift || !lift.floors.some((f) => f >= 10 && String(f).startsWith(s.dial) && String(f) !== s.dial)) ride()
+      } else if (s.phase === 'walk' && s.menu && s.dial && (e.code === 'Enter' || e.code === 'NumpadEnter')) ride()
       // the walk has the keys: nothing else on the screen acts on them meanwhile
       if (s.phase === 'walk' || s.phase === 'in') e.stopImmediatePropagation()
+    }
+    /** The doors close, and open on the floor asked for. */
+    const ride = () => {
+      const n = Number(s.dial)
+      const lift = nearLift()
+      if (lift && lift.floors.includes(n) && n !== floorRef.current) {
+        s.base = n * STOREY_H
+        s.x = lift.x
+        s.z = lift.z
+        s.guard = ''
+        toFloor.current?.(n)
+      }
+      s.menu = false
+      s.dial = ''
     }
     const nearLift = () => liftsRef.current.find((l) => Math.hypot(l.x - s.x, l.z - s.z) < 1.4)
     const up = (e: KeyboardEvent) => s.keys.delete(e.code)
@@ -514,7 +524,7 @@ export function Walk({ nav, on, onActive, onLeave, floor = 0, flights = [], lift
     if (s.phase === 'walk') {
       const lift = liftsRef.current.find((l) => Math.hypot(l.x - s.x, l.z - s.z) < 1.4)
       if (!lift && s.menu) s.menu = false
-      const hint = s.climb ? '' : s.menu && lift ? `Lift: press ${lift.floors.filter((f) => f !== floorRef.current).map((f) => `${f} for ${floorWord(f)}`).join(', ')}` : lift ? 'E: call the lift' : ''
+      const hint = s.climb ? '' : s.menu && lift ? (lift.floors.length > 6 ? `Lift: ${s.dial ? `floor ${s.dial}, Enter to go` : `type a floor, ${Math.min(...lift.floors)} to ${Math.max(...lift.floors)}`}` : `Lift: press ${lift.floors.filter((f) => f !== floorRef.current).map((f) => `${f} for ${floorWord(f)}`).join(', ')}`) : lift ? 'E: call the lift' : ''
       if (hint !== s.hint) {
         s.hint = hint
         hintRef.current?.(hint || null)

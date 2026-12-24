@@ -403,6 +403,35 @@ export function CameraKeys({ span, home, aim = GROUND }: { span: number; home: [
   return null
 }
 
+/** Height in metres from which a building seen from outside is a tower, and the camera steps back for it. */
+const TALL = 20
+
+/**
+ * Takes the camera along when another floor is picked, so floor 20 is seen
+ * from where the ground floor was; and stands it back when a tower is looked
+ * at from outside. What it last showed is kept by the scene, for the floors
+ * changed on foot.
+ */
+function CameraFloor({ home, aim, height, far, last }: { home: [number, number, number]; aim: [number, number, number]; height: number; far: number; last: { current: { y: number; height: number } | null } }) {
+  const camera = useThree((s) => s.camera)
+  const controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3; update: () => void } | null
+  useEffect(() => {
+    if (!controls) return
+    const was = last.current
+    last.current = { y: aim[1], height }
+    if (!was || (was.y === aim[1] && was.height === height)) return
+    if (was.height !== height && Math.max(was.height, height) > TALL) camera.position.set(...home)
+    else camera.position.y += aim[1] - was.y
+    controls.target.set(...aim)
+    controls.update()
+  }, [camera, controls, home, aim, height, last])
+  useEffect(() => {
+    camera.far = far
+    camera.updateProjectionMatrix()
+  }, [camera, far])
+  return null
+}
+
 /** A small marker that bobs above someone who needs attention. */
 function Marker({ p, color }: { p: [number, number, number]; color: string }) {
   const ref = useRef<THREE.Mesh>(null)
@@ -1894,24 +1923,40 @@ export function SiteScene({ site: ground, floor = 0, mode: chosen, mood, tool, c
   // means less of the daylight too
   const houseDown = !!staged && !!venueStage && gridAt(site, venueStage.x, venueStage.y) > 0 && !dark
   const stage = show?.presenter ? venueStage : undefined
-  const sun: [number, number, number] = [M.sunDir[0] * span * 1.4, M.sunDir[1] * span * 1.4, M.sunDir[2] * span * 1.4]
-  const far = span * 7 + 420
+  /** How high the building stands where it is being looked at: all of it from outside, up to the floor picked otherwise. */
+  const height = mode === 'full' ? ground.floors * STOREY : 0
+  /** What the sun shines on: the floor picked, or the middle of a tall building. */
+  const sunOn = mode === 'full' ? height * 0.4 : lift
+  const sunAt = useMemo(() => new THREE.Object3D(), [])
+  const sunAway = span * 1.4 + height
+  const sun: [number, number, number] = [M.sunDir[0] * sunAway, M.sunDir[1] * sunAway + sunOn, M.sunDir[2] * sunAway]
   const near = Math.min(1.5, Math.max(0.4, span / 40))
-  const reach = Math.max(14, span * 0.8)
-  const height = mode === 'full' ? site.floors * STOREY : 0
-  const home = useMemo<[number, number, number]>(() => [span * 0.75, span * 0.95 + height, span * 1.2 + 6], [span, height])
+  const tallest = Math.max(height, lift)
+  // a tower needs the camera, the haze and the sun further off than its plot alone does
+  const far = span * 7 + 420 + tallest * 6
+  const reach = Math.max(14, span * 0.8, height * 0.75)
+  const home = useMemo<[number, number, number]>(() => {
+    // stood back from a tower until all of it is in the picture
+    const tall = Math.max(0, height - TALL)
+    return [span * 0.75 + tall * 1.2, span * 0.95 + height + lift - tall * 0.2, span * 1.2 + 6 + tall * 1.9]
+  }, [span, height, lift])
+  // the canvas makes a new camera whenever these change: only another plot is worth one
+  const firstCamera = useMemo(() => ({ fov: 30, near, far, position: home }), [span]) // eslint-disable-line react-hooks/exhaustive-deps
+  const floorView = useRef<{ y: number; height: number } | null>(null)
   /** What the camera looks at when a site opens, and again when it is recentred. */
-  const aim = useMemo<[number, number, number]>(() => [0, height * 0.35 + 0.5 + lift, 0], [height, lift])
+  const aim = useMemo<[number, number, number]>(() => [0, height * (height > TALL ? 0.5 : 0.35) + 0.5 + lift, 0], [height, lift])
   // with a tool that paints as it is dragged, the left button is the tool's: the middle one turns the view instead
   const mouseButtons = useMemo(() => ({ LEFT: dragTool ? (-1 as THREE.MOUSE) : THREE.MOUSE.ROTATE, MIDDLE: dragTool ? THREE.MOUSE.ROTATE : THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }), [dragTool])
   const touches = useMemo(() => ({ ONE: dragTool ? (-1 as THREE.TOUCH) : THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }), [dragTool])
   const shadowSig = `${site.rev}|${standing.rev}|${dropping.size}|${mood}|${mode}|${seated.length}|${liveSeats.size}|${day > 0 ? Math.floor(day / 30) : 0}|${show ? show.crowd.toFixed(1) + show.cheer : ''}|${glowKey}`
   return (
-    <SafeCanvas what={site.kind === 'office' ? 'campus view' : `${site.kind} view`} adaptive shadows={Q.shadows > 0 ? 'percentage' : false} dpr={[0.5, Q.dpr]} camera={{ fov: 30, near, far, position: home }} gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: dark ? 1.25 : 1, powerPreference: 'high-performance' }}>
+    <SafeCanvas what={site.kind === 'office' ? 'campus view' : `${site.kind} view`} adaptive shadows={Q.shadows > 0 ? 'percentage' : false} dpr={[0.5, Q.dpr]} camera={firstCamera} gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: dark ? 1.25 : 1, powerPreference: 'high-performance' }}>
       <color attach="background" args={[sky]} />
-      <fog attach="fog" args={[sky, span * 3 + 80, far * 0.9]} />
+      <fog attach="fog" args={[sky, span * 3 + 80 + tallest * 2, far * 0.9]} />
       <hemisphereLight args={[dark ? '#6a7fa8' : '#fff4e6', dark ? '#14161c' : '#4a4338', (M.hemi + (dark ? 0.35 : 0)) * (houseDown ? 0.42 : 1)]} />
+      <primitive object={sunAt} position-y={sunOn} />
       <directionalLight
+        target={sunAt}
         color={M.sunColor}
         intensity={M.sun * (houseDown ? 0.2 : 1)}
         position={sun}
@@ -1924,7 +1969,7 @@ export function SiteScene({ site: ground, floor = 0, mode: chosen, mood, tool, c
         shadow-camera-top={reach}
         shadow-camera-bottom={-reach}
         shadow-camera-near={1}
-        shadow-camera-far={span * 5 + 60}
+        shadow-camera-far={span * 5 + 60 + tallest * 3}
       />
       {/* a venue has a wash on its stage and house lights over the seats, which go down for a show */}
       {site.kind === 'venue' && <StageLights site={site} mood={mood} show={!!staged} down={houseDown} follow={director && stage ? () => presenterAt.current : undefined} />}
@@ -2200,12 +2245,13 @@ export function SiteScene({ site: ground, floor = 0, mode: chosen, mood, tool, c
         </EffectComposer>
       )}
       <Drawn on={onUp} />
+      {!autoRotate && !walking && !director && <CameraFloor home={home} aim={aim} height={height} far={far} last={floorView} />}
       {!autoRotate && !walking && !director && <CameraKeys span={span} home={home} aim={aim} />}
       <Walk nav={nav} on={walk} onActive={setWalking} onLeave={endWalk} floor={floor} flights={flights} lifts={liftStops} onFloor={onWalkFloor} onHint={onWalkHint} crowd={crowd} />
       {autoRotate && !director && <AutoTurn speed={3} />}
       {director && <Director shot={director} />}
-      <CameraFence span={span} top={height + 6} />
-      <OrbitControls makeDefault enabled={!walking && !director} target={aim} minDistance={near * 6} maxDistance={span * 3 + 40} maxPolarAngle={Math.PI * 0.485} enablePan screenSpacePanning={false} panSpeed={1.3 * prefs.cameraSpeed} rotateSpeed={0.9 * prefs.cameraSpeed} zoomSpeed={1.2 * prefs.cameraSpeed} zoomToCursor={prefs.zoomToPointer} enableDamping dampingFactor={0.2} mouseButtons={mouseButtons} touches={touches} />
+      <CameraFence span={span} top={height + lift + 6} />
+      <OrbitControls makeDefault enabled={!walking && !director} target={aim} minDistance={near * 6} maxDistance={span * 3 + 40 + height * 3} maxPolarAngle={Math.PI * 0.485} enablePan screenSpacePanning={false} panSpeed={1.3 * prefs.cameraSpeed} rotateSpeed={0.9 * prefs.cameraSpeed} zoomSpeed={1.2 * prefs.cameraSpeed} zoomToCursor={prefs.zoomToPointer} enableDamping dampingFactor={0.2} mouseButtons={mouseButtons} touches={touches} />
     </SafeCanvas>
   )
 }
