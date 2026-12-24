@@ -7,7 +7,7 @@ import {
   decide,
   unlockType,
   acquire,
-  autoLine,
+  autoLine, openPlant,
   autoTeams,
   autoVenue,
   buildFactory,
@@ -202,6 +202,25 @@ describe('devices and production', () => {
     tick(s, 200)
     const p = mine(s).find((x) => x.variant === 'Lite')!
     expect(p.revenue / p.unitsSold).toBeGreaterThan(249 * 0.85)
+  })
+
+  it('works on one order in every factory at the same time', () => {
+    const built = (plants: number) => {
+      const s = rich()
+      expect(buildFactory(s)).toBeNull()
+      expect(autoLine(s)).toBeNull()
+      for (let i = 0; i < plants; i++) {
+        expect(openPlant(s, 'eu')).toBeNull()
+        s.plants![i].site = JSON.parse(JSON.stringify(s.factory))
+      }
+      expect(startProduct(s, order(s, { mode: 'factory', quantity: 1e6 }))).toBeNull()
+      const before = s.orders[0].done
+      tick(s, 10)
+      return s.orders[0].done - before
+    }
+    const one = built(0)
+    expect(one).toBeGreaterThan(0)
+    expect(built(2) / one).toBeCloseTo(3, 1)
   })
 
   it('runs a factory line and builds cheaper than a contractor', () => {
